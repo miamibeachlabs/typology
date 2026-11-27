@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { canonicalStack, neighbors, projectStack, toggle, type Attitude, type FunctionName } from '../domain/geometry';
+import { canonicalStack, neighbors, toggle, type Attitude, type FunctionName } from '../domain/geometry';
 
 const regions: { name: FunctionName; label: string; title: string; color: string }[] = [
   { name: 'T', label: 'Front left', title: 'Thinking', color: '#4285D4' },
@@ -14,37 +14,21 @@ const brainShapes: Record<FunctionName, { path: string; x: number; y: number }> 
   S: { path: 'M50 176 L157 176 L157 291 C155 303 143 305 133 301 C123 300 116 292 105 288 C89 282 78 275 70 262 C59 249 52 235 50 220 C47 206 45 189 50 176 Z', x: 105, y: 232 },
   F: { path: 'M270 176 L163 176 L163 291 C165 303 177 305 187 301 C197 300 204 292 215 288 C231 282 242 275 250 262 C261 249 268 235 270 220 C273 206 275 189 270 176 Z', x: 215, y: 232 },
 };
-const relationships: { label: string; dash: string; pairs: [FunctionName, FunctionName][] }[] = [
-  { label: 'Abstract / concrete', dash: '', pairs: [['T', 'N'], ['S', 'F']] },
-  { label: 'Analytic / holistic', dash: '8 4', pairs: [['T', 'S'], ['N', 'F']] },
-  { label: 'Judging / perceiving', dash: '2 4', pairs: [['T', 'F'], ['N', 'S']] },
-];
-const faces: [FunctionName, FunctionName, FunctionName][] = [['N', 'S', 'T'], ['N', 'S', 'F'], ['N', 'T', 'F'], ['S', 'T', 'F']];
-const roleNames = ['Dominant', 'Secondary', 'Tertiary', 'Inferior'];
 
 export const App = () => {
   const [dominant, setDominant] = useState<FunctionName>('N');
   const [secondary, setSecondary] = useState<FunctionName>('T');
   const [attitude, setAttitude] = useState<Attitude>('e');
-  const [angle, setAngle] = useState(251);
   const canonical = canonicalStack(dominant, secondary, attitude);
   const configuration = canonical.attitudes;
-  const projected = projectStack(canonical.order, configuration, angle);
   const radii = [50, 34, 21, 14];
-  const waterlineDistance = 65;
-  const points = Object.fromEntries(canonical.order.map(name => {
-    const [x, , depth] = projected[name];
-    const direction = configuration[name] === 'e' ? -1 : 1;
-    return [name, [x, 160 + direction * waterlineDistance, depth]];
-  })) as Record<FunctionName, [number, number, number]>;
   const chooseDominant = (name: FunctionName) => {
     setDominant(name);
     if (!neighbors(name).includes(secondary)) setSecondary(neighbors(name)[0]);
-    setAngle(251);
   };
-  const chooseSecondary = (name: FunctionName) => { setSecondary(name); setAngle(251); };
-  const chooseAttitude = (value: Attitude) => { setAttitude(value); setAngle(251); };
-  const reset = () => { setDominant('N'); setSecondary('T'); setAttitude('e'); setAngle(251); };
+  const chooseSecondary = (name: FunctionName) => setSecondary(name);
+  const chooseAttitude = (value: Attitude) => setAttitude(value);
+  const reset = () => { setDominant('N'); setSecondary('T'); setAttitude('e'); };
   const crossPosition = (name: FunctionName) => ({ x: name === 'T' || name === 'S' ? 95 : 265, y: name === 'T' || name === 'N' ? 80 : 240 });
   const first = crossPosition(dominant), second = crossPosition(secondary);
 
@@ -99,34 +83,6 @@ export const App = () => {
       </div>)}
       <p class="cross-key"><span><i class="subject-swatch" /> Hollow · introverted</span><span><i class="object-swatch" /> Filled · extraverted</span><span><i class="pair-swatch" /> Dominant + secondary</span></p>
     </section>
-      <div class="surface diagram"><p class="eyebrow">FUNCTION GEOMETRY</p><h2>Above and below</h2>
-        <svg class="reflection-diagram" style={{ maxHeight: 'none', height: 'auto' }} viewBox="0 0 400 640" role="img" aria-label={`Primary: ${canonical.order.map(name => name + configuration[name]).join(', ')}. Reflected shadow: ${canonical.order.map(name => name + toggle(configuration[name])).join(', ')}`}>
-          <rect x="0" y="160" width="400" height="320" fill="#e2f3ef" />
-          <line x1="0" y1="160" x2="400" y2="160" stroke="#168d89" stroke-width="2" />
-          <text x="12" y="148" class="water-label">EXTRAVERTED</text><text x="12" y="179" class="water-label">INTROVERTED</text>
-          <text x="12" y="25" class="water-label">PRIMARY</text>
-          <line x1="0" y1="320" x2="400" y2="320" stroke="#9caaaa" stroke-width="1" stroke-dasharray="5 6" />
-          <text x="12" y="312" class="water-label">REFLECTION</text>
-          <line x1="0" y1="480" x2="400" y2="480" stroke="#168d89" stroke-width="2" />
-          <text x="12" y="469" class="water-label">INTROVERTED</text><text x="12" y="499" class="water-label">EXTRAVERTED</text>
-          <text x="12" y="625" class="water-label">SHADOW</text>
-          {canonical.order.map(name => <line x1={points[name][0]} y1={points[name][1]} x2={points[name][0]} y2={320 + points[name][1]} stroke="#9caaaa" stroke-opacity=".45" stroke-dasharray="3 6" />)}
-          {faces.map(face => <polygon points={face.map(name => `${points[name][0]},${points[name][1]}`).join(' ')} fill="#9bd5c7" fill-opacity=".08" />)}
-          {relationships.flatMap(group => group.pairs.map(([a, b]) => <line x1={points[a][0]} y1={points[a][1]} x2={points[b][0]} y2={points[b][1]} stroke="#52646a" stroke-width="2.5" stroke-dasharray={group.dash} stroke-linecap="round"><title>{a}–{b}: {group.label}</title></line>))}
-          {relationships.flatMap(group => group.pairs.map(([a, b]) => <line x1={points[a][0]} y1={320 + points[a][1]} x2={points[b][0]} y2={320 + points[b][1]} stroke="#52646a" stroke-opacity=".45" stroke-width="2" stroke-dasharray={group.dash || '5 4'} stroke-linecap="round" />))}
-          {[...canonical.order].sort((a, b) => points[a][2] - points[b][2]).map(name => <g transform={`translate(${points[name][0]} ${points[name][1]})`}>
-            <circle r={radii[canonical.order.indexOf(name)]} fill={color(name)} stroke="white" stroke-width="2" />
-            <text text-anchor="middle" dy=".35em" fill="#152c35" font-weight="bold" font-size="15">{name}{configuration[name]}</text>
-          </g>)}
-          {[...canonical.order].sort((a, b) => points[a][2] - points[b][2]).map(name => <g transform={`translate(${points[name][0]} ${320 + points[name][1]})`}>
-            <circle r={radii[canonical.order.indexOf(name)]} fill={color(name)} fill-opacity=".18" stroke={color(name)} stroke-width="2" stroke-dasharray="5 4" />
-            <text text-anchor="middle" dy=".35em" fill="#152c35" font-weight="bold" font-size="15">{name}{toggle(configuration[name])}</text>
-          </g>)}
-        </svg>
-        <label class="rotation">Rotate the view <input type="range" min="0" max="360" value={angle} onInput={event => setAngle(Number(event.currentTarget.value))} /> {angle}°</label>
-        <div class="legend" aria-label="Edge relationships">{relationships.map(group => <span><svg viewBox="0 0 24 6" aria-hidden="true"><line x1="1" y1="3" x2="23" y2="3" stroke="#52646a" stroke-width="2.5" stroke-dasharray={group.dash} stroke-linecap="round" /></svg>{group.label}</span>)}</div>
-        <div class="stack" aria-label="Function stack">{canonical.order.map((name, index) => <div style={{ background: `color-mix(in srgb, ${color(name)} 20%, white)`, borderColor: color(name) }}><span>{roleNames[index]}</span><strong>{name}{configuration[name]}</strong></div>)}</div>
-      </div>
     </section>
   </main>;
 };
