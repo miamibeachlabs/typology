@@ -1,42 +1,47 @@
-# Miami Beach PWA
+# Typology
 
-The canonical starting point for small standalone Miami Beach Labs browser applications. It uses Bun, TypeScript, and Preact and deploys as static files through Cloudflare Workers Static Assets.
+Typology is an interactive explorer for the geometry of cognitive functions. It brings ideas from Jungian typology, Socionics, and Objective Personality into a shared visual space, making it easier to see relationships between functions, configurations, and types.
 
-## Start a new application
+The emphasis is on how the pieces fit together. Change a selection and the diagrams, type labels, and derived descriptions update with it.
 
-Copy this directory, then replace the template identity in:
+## Explore the geometry
 
-1. `package.json`
-2. `index.html`
-3. `manifest.webmanifest`
-4. `wrangler.jsonc`
-5. `service-worker.js` and the matching local cache prefix in `src/main.tsx`
-6. `src/ui/App.tsx`
-7. the three icon files
+The brain diagram places thinking, intuition, sensation, and feeling in four fixed regions. Choose a quadra around the diagram, then select a function in the primary cross to make it dominant. The other functions follow the selected canonical four-function configuration.
 
-The cache prefix in `service-worker.js` and `src/main.tsx` must match and be unique to the application. Cache Storage is shared by applications on the same origin.
+Each cross keeps the faculties in the same positions and colors. A hollow circle represents an introverted function and a filled circle an extraverted one. The diagonals connect complementary perceiving or judging functions; each tapered, two-color axis runs from its introverted **root** to its extraverted **branch**.
 
-Keep the surrounding architecture intact unless the application has a concrete reason to differ. Put reusable data structures and pure domain models under `src/data` and `src/domain`; keep Preact, browser storage, service workers, and Cloudflare at the edges.
+The shadow cross shows the complementary orientations of the same faculties. Circle sizes follow the app's interpretation of Socionics Model A dimensionality, including the change in relative sizes in the shadow.
 
-## Commands
+Optional overlays show Socionics blocks and Objective Personality animals. Animals are displayed as function pairings, rather than as an animal priority order. Expand **Interpretation and details** for a generated profile, an explanation of the model, and tables of activities, blocks, and Model A positions.
+
+## Compare types
+
+Turn on **Compare another type** to place two configurations side by side, including their shadows. Choose the second quadra and dominant function independently. The app shows the Socionics relationship between them, including the roles in asymmetric relationships.
+
+The comparison in **Interpretation and details** describes shared and differing axes, interests, functions, and Model A positions. Descriptions around the diagrams are hidden by default during comparison and can be shown when needed.
+
+## Run locally
+
+Typology is a standalone browser app built with [Bun](https://bun.sh/), TypeScript, and Preact.
 
 ```sh
 bun install
 bun run dev
-bun run check
+```
+
+Open the local address printed by Bun. To run the domain tests or create a static production build:
+
+```sh
+bun test
 bun run build
 ```
 
-The Cloudflare build command is `bun run build`. The deploy command is `bunx wrangler deploy`. Production deployment should follow the repository's chosen branch policy.
+The build is written to `dist/` and is configured for Cloudflare Workers Static Assets. The production app can be installed as a progressive web app and used offline after its initial download. Local development clears the app's service worker and caches so that changes are visible on refresh.
 
-Local development does not retain a service worker or application caches. This keeps refreshes honest while iterating and prevents an installed production-style cache from hiding a newly built interface. The service worker also uses network-first behavior on local hosts while an older registration is being retired.
+## Project structure
 
-## Offline contract
+- `src/domain/` contains the function geometry, type interpretations, axes, and comparison logic.
+- `src/ui/` contains the interactive diagrams and explanatory views.
+- `styles.css` contains the visual styles; `service-worker.js` and `scripts/build.ts` handle the offline app and static build.
 
-The first online visit downloads the complete application. Later launches read the installed application from cache immediately and work in airplane mode. On launch, return to the foreground, and reconnection, the application checks for a changed service worker without consulting HTTP caches. A build fingerprint changes the worker whenever an application file changes. A new worker activates only after its complete shell has downloaded, takes control immediately, and reloads the application once into its new complete cache. The worker script itself is served with `Cache-Control: no-cache`.
-
-Application data belongs in browser storage and must remain usable without a network connection. Schema changes must migrate existing data without erasing it.
-
-## Theme
-
-`styles.css` defines the shared Miami Beach palette as named properties: ink, muted, sand, surface, line, seafoam, turquoise, ocean, coral, and sun. Extend those semantic tokens instead of scattering unrelated colors through application code.
+Typology generates its descriptions from the model in the app; it does not use an LLM or require a backend.
