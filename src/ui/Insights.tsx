@@ -3,6 +3,7 @@ import { compare } from '../domain/comparison';
 import { axisInterpretations } from '../domain/explanations';
 import { dimensionalShadow, facultyNames, shadowQuadra, type Configuration, type Quadra, type Stack } from '../domain/geometry';
 import { functionLabel, interpret, typeNames } from '../domain/interpretation';
+import { QuadraMark } from './AxisGraphics';
 
 type ConfigurationStack = { order: Stack; attitudes: Configuration };
 type Selection = { stack: ConfigurationStack; quadra: Quadra };
@@ -13,9 +14,9 @@ function Profile({ stack, quadra }: Selection) {
   const shadowInterpretations = axisInterpretations(shadow.attitudes);
   return <>
     <h3>{typeNames(stack)[0]} · {strategy}</h3>
-    <p>{typeNames(stack).slice(1).join(' · ')} · {quadra} quadra</p>
+    <p>{typeNames(stack).slice(1).join(' · ')} · <QuadraMark quadra={quadra} id="profile-quadra" /> quadra</p>
     <p>The primary pair {primary.slice(0, 2).map(functionLabel).join('–')} combines {ego.club} interests in {ego.domain} with {ego.animal}: {ego.description.toLowerCase()}.</p>
-    <p>{primary.map(functionLabel).join(' · ')} is the primary stack. Its complementary configuration is {typeNames(shadow)[0]} in {shadowQuadra[quadra]}, with {axes(shadow.attitudes).map(axis => axis.name).join(' and ')} axes.</p>
+    <p>{primary.map(functionLabel).join(' · ')} is the primary stack. Its complementary configuration is {typeNames(shadow)[0]} in <QuadraMark quadra={shadowQuadra[quadra]} id="profile-shadow-quadra" />, with {axes(shadow.attitudes).map(axis => axis.name).join(' and ')} axes.</p>
     <h3>Interpretation</h3>
     <p>{axisInterpretations(stack.attitudes).map(item => item.text).join(' ')}</p>
     <p>In the shadow, the same faculties exchange their inward and outward orientations: {shadowInterpretations[0].text.replace(/^./, letter => letter.toLowerCase())} {shadowInterpretations[1].text}</p>
@@ -29,7 +30,7 @@ function Profile({ stack, quadra }: Selection) {
       <summary>Axes and activities</summary>
       {axes(stack.attitudes).map(axis => <p><strong>{axis.name}</strong> · {axis.description}</p>)}
       <div class="table-scroll"><table><thead><tr><th>View</th><th>Functions</th><th>Club</th><th>Animal</th><th>Activity</th></tr></thead><tbody>
-        {activities.map(item => <tr><td>{item.shadow ? 'Shadow' : 'Primary'}</td><td>{item.pair.map(functionLabel).join('–')}</td><td>{item.club}</td><td>{item.animal}</td><td>{item.description}</td></tr>)}
+        {activities.map(item => <tr><td>{item.shadow ? 'Shadow' : 'Type'}</td><td>{item.pair.map(functionLabel).join('–')}</td><td>{item.club}</td><td>{item.animal}</td><td>{item.description}</td></tr>)}
       </tbody></table></div>
     </details>
     <details class="insight-group">
@@ -55,7 +56,7 @@ function Comparison({ first, second }: { first: Selection; second: Selection }) 
   return <section class="insight-comparison">
     <h3>{firstName} and {secondName} · {relation.name}</h3>
     {relation.firstRole && <p>{firstName} is the {relation.firstRole}; {secondName} is the {relation.secondRole}.</p>}
-    <p><strong>Quadra:</strong> {first.quadra === second.quadra ? `Both belong to ${first.quadra}.` : `${firstName} belongs to ${first.quadra}; ${secondName} belongs to ${second.quadra}.`}</p>
+    <p><strong>Quadra:</strong> {first.quadra === second.quadra ? <>Both belong to <QuadraMark quadra={first.quadra} id="comparison-shared-quadra" />.</> : <>{firstName} belongs to <QuadraMark quadra={first.quadra} id="comparison-first-quadra" />; {secondName} belongs to <QuadraMark quadra={second.quadra} id="comparison-second-quadra" />.</>}</p>
     <p><strong>Primary interest:</strong> {result.sameClub ? `Both use the ${firstProfile.ego.club} club and share an interest in ${firstProfile.ego.domain}.` : `${firstName} uses ${firstProfile.ego.club} (${firstProfile.ego.domain}); ${secondName} uses ${secondProfile.ego.club} (${secondProfile.ego.domain}).`}</p>
     <p><strong>Strategies:</strong> {firstName}: {firstProfile.strategy.toLowerCase()}; {secondName}: {secondProfile.strategy.toLowerCase()}.</p>
     {result.axes.map(axis => <p><strong>{axis.first.operation} axis:</strong> {axis.shared ? `Both use ${axis.first.name}, sharing the same inner root and outward branch.` : `${firstName} uses ${axis.first.name}; ${secondName} uses ${axis.second.name}, exchanging which faculty is the root and which is the branch.`}</p>)}

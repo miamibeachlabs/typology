@@ -1,55 +1,14 @@
 import { useState } from 'preact/hooks';
-import { dimensionalShadow, quadras, shadowQuadra, stackInQuadra, toggle, type FunctionName, type Quadra } from '../domain/geometry';
+import { dimensionalShadow, quadras, shadowQuadra, stackInQuadra, toggle, type Configuration, type FunctionName, type Quadra } from '../domain/geometry';
 import { interpret, typeNames } from '../domain/interpretation';
 import { axes } from '../domain/axes';
 import { relationship } from '../domain/relationships';
 import { Insights } from './Insights';
 import { MiamiBeachLabsBrand } from './MiamiBeachLabsBrand';
+import { AxisGlyph, AxisRibbon, QuadraMark, color, crossPosition, regions } from './AxisGraphics';
 
-const regions: { name: FunctionName; label: string; title: string; color: string }[] = [
-  { name: 'T', label: 'Front left', title: 'Thinking', color: '#4285D4' },
-  { name: 'N', label: 'Front right', title: 'Intuition', color: '#A3CE39' },
-  { name: 'S', label: 'Back left', title: 'Sensation', color: '#C58A43' },
-  { name: 'F', label: 'Back right', title: 'Feeling', color: '#E45353' },
-];
-const color = (name: FunctionName) => regions.find(region => region.name === name)!.color;
-const crossPosition = (name: FunctionName) => ({ x: name === 'T' || name === 'S' ? 95 : 265, y: name === 'T' || name === 'N' ? 80 : 240 });
 const radii = [50, 34, 21, 14];
 
-function AxisRibbon({ axis, radius, shadow, id, rootWidth = 1, branchWidth = 24, opacity }: {
-  axis: ReturnType<typeof axes>[number];
-  radius: (faculty: FunctionName) => number;
-  shadow: boolean;
-  id: string;
-  rootWidth?: number;
-  branchWidth?: number;
-  opacity?: number;
-}) {
-  const root = crossPosition(axis.root), branch = crossPosition(axis.branch);
-  const dx = branch.x - root.x, dy = branch.y - root.y;
-  const length = Math.hypot(dx, dy), ux = dx / length, uy = dy / length;
-  const start = { x: root.x + ux * radius(axis.root), y: root.y + uy * radius(axis.root) };
-  const end = { x: branch.x - ux * radius(axis.branch), y: branch.y - uy * radius(axis.branch) };
-  const point = (center: typeof start, width: number, side: number) => `${center.x - uy * width * side / 2},${center.y + ux * width * side / 2}`;
-  const outline = [point(start, rootWidth, 1), point(end, branchWidth, 1), point(end, branchWidth, -1), point(start, rootWidth, -1)].join(' ');
-  return <g>
-    <defs>
-      <linearGradient id={`${id}-gradient`} gradientUnits="userSpaceOnUse" x1={start.x} y1={start.y} x2={end.x} y2={end.y}>
-        <stop offset="0" stop-color={color(axis.root)} /><stop offset="1" stop-color={color(axis.branch)} />
-      </linearGradient>
-      {shadow && <mask id={`${id}-dashes`} maskUnits="userSpaceOnUse" x="0" y="0" width="360" height="320">
-        <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="white" stroke-width={branchWidth} stroke-dasharray="7 6" />
-      </mask>}
-    </defs>
-    <polygon points={outline} fill={`url(#${id}-gradient)`} opacity={opacity ?? (shadow ? .48 : .72)} mask={shadow ? `url(#${id}-dashes)` : undefined} />
-  </g>;
-}
-
-function AxisGlyph({ values, id }: { values: ReturnType<typeof axes>[number][]; id: string }) {
-  return <svg class="axis-glyph" viewBox="65 50 230 220" aria-hidden="true">
-    {values.map(axis => <AxisRibbon axis={axis} radius={() => 0} shadow={false} id={`${id}-${axis.root}`} rootWidth={8} branchWidth={64} opacity={.95} />)}
-  </svg>;
-}
 const brainShapes: Record<FunctionName, { path: string; x: number; y: number }> = {
   T: { path: 'M157 48 C148 42 137 47 130 51 C112 51 100 61 96 68 C82 73 76 83 75 92 C64 99 61 111 63 119 C54 130 55 141 58 148 C49 157 50 165 50 170 L157 170 Z', x: 106, y: 125 },
   N: { path: 'M163 48 C172 42 183 47 190 51 C208 51 220 61 224 68 C238 73 244 83 245 92 C256 99 259 111 257 119 C266 130 265 141 262 148 C271 157 270 165 270 170 L163 170 Z', x: 214, y: 125 },
@@ -57,11 +16,24 @@ const brainShapes: Record<FunctionName, { path: string; x: number; y: number }> 
   F: { path: 'M270 176 L163 176 L163 291 C165 303 177 305 187 301 C197 300 204 292 215 288 C231 282 242 275 250 262 C261 249 268 235 270 220 C273 206 275 189 270 176 Z', x: 215, y: 232 },
 };
 const quadraDescriptions: Record<Quadra, string> = {
-  Alpha: 'Subject on the left, object on the right: analytic and sequential inwardly, synthetic and holistic outwardly.',
-  Beta: 'Subject at the front, object at the back: abstract inwardly, concrete and grounded outwardly.',
-  Gamma: 'Subject on the right, object on the left: synthetic and holistic inwardly, analytic and sequential outwardly.',
-  Delta: 'Subject at the back, object at the front: concrete and grounded inwardly, abstract outwardly.',
+  Alpha: 'Holistic branches, analytic roots',
+  Beta: 'Concrete branches, abstract roots',
+  Gamma: 'Analytic branches, holistic roots',
+  Delta: 'Abstract branches, concrete roots',
 };
+
+function QuadraChoice({ name, position, selected, onSelect }: { name: Quadra; position: string; selected: boolean; onSelect: () => void }) {
+  return <button class={position} aria-pressed={selected} onClick={onSelect}>
+    <span class="quadra-copy"><strong class="quadra-choice-title">{name}<AxisGlyph values={[...axes(stackInQuadra(name, 'N').attitudes)]} id={`quadra-${name.toLowerCase()}`} /></strong><span>{quadraDescriptions[name]}</span></span>
+  </button>;
+}
+
+function AxisSummary({ configuration, quadra, id, hidden = false }: { configuration: Configuration; quadra: Quadra; id: string; hidden?: boolean }) {
+  return <div class="axis-summary" hidden={hidden}>
+    <p><strong><QuadraMark quadra={quadra} label={`${quadra} quadra:`} id={`${id}-quadra`} /></strong> {quadraDescriptions[quadra]}</p>
+    {axes(configuration).map(axis => <p><strong>{axis.operation} axis: <span style={{ color: color(axis.root) }}>{axis.root}i</span>–<span style={{ color: color(axis.branch) }}>{axis.branch}e</span></strong> <AxisGlyph values={[axis]} id={`${id}-axis`} /> {axis.description.slice(axis.operation.length).trimStart()}</p>)}
+  </div>;
+}
 
 type CrossProps = {
   id: string;
@@ -98,9 +70,9 @@ function Cross({ id, quadra, dominant, onDominant, showBlocks, showAnimals, hide
           block: layerBlocks.find(block => block.activity.club === activity.club)?.block,
         }));
         return <div class={`cross-layer ${layer.toLowerCase()}`}>
-        <p class="cross-layer-label">{layer} · <span style={{ color: color(leading) }}>{leading}{layerStack.attitudes[leading]}</span>–<span style={{ color: color(secondary) }}>{secondary}</span> {!hideDescriptions && <span class="cross-strategy">· {strategy}</span>}</p>
+        <p class="cross-layer-label">{layer === 'Primary' ? 'Type' : 'Shadow'} · <span style={{ color: color(leading) }}>{leading}{layerStack.attitudes[leading]}</span>–<span style={{ color: color(secondary) }}>{secondary}</span> {!hideDescriptions && <span class="cross-strategy">· {strategy}</span>}</p>
         <p class="cross-other-names" hidden={hideDescriptions}>Other names · {otherNames.join(' · ')}</p>
-        <svg class="cross-diagram" viewBox="0 0 360 320" role={layer === 'Primary' ? 'group' : 'img'} aria-label={`${layer} complementary axes: ${canonical.order.map(name => name + (layer === 'Shadow' ? toggle(configuration[name]) : configuration[name])).join(', ')}`}>
+        <svg class="cross-diagram" viewBox="0 0 360 320" role={layer === 'Primary' ? 'group' : 'img'} aria-label={`${layer === 'Primary' ? 'Type' : 'Shadow'} complementary axes: ${canonical.order.map(name => name + (layer === 'Shadow' ? toggle(configuration[name]) : configuration[name])).join(', ')}`}>
           {groups.filter(group => showAnimals || (showBlocks && group.block) || group.block === 'Ego' || group.block === 'Id').map(group => {
             const [first, second] = group.pair.map(value => crossPosition(value.faculty));
             const emphasized = group.block === 'Ego' || group.block === 'Id';
@@ -129,11 +101,7 @@ function Cross({ id, quadra, dominant, onDominant, showBlocks, showAnimals, hide
             </text>;
           })}
         </svg>
-        <div class="axis-summary" hidden={hideDescriptions}>
-          <strong>Axes</strong>
-          {layerAxes.map(axis => <p><AxisGlyph values={[axis]} id={`${id}-${layer}-axis`} /> <strong>{axis.operation} <span style={{ color: color(axis.root) }}>{axis.root}i</span>–<span style={{ color: color(axis.branch) }}>{axis.branch}e</span>:</strong> {axis.description.slice(axis.operation.length).trimStart()}</p>)}
-          <p><strong>Quadra: {layer === 'Shadow' ? shadowQuadra[quadra] : quadra}</strong></p>
-        </div>
+        <AxisSummary configuration={layerStack.attitudes} quadra={layer === 'Shadow' ? shadowQuadra[quadra] : quadra} id={`${id}-${layer}`} hidden={hideDescriptions} />
       </div>; })}
   </div>;
 }
@@ -156,12 +124,28 @@ export const App = () => {
     <header class="masthead"><div><h1>Typology<span>.</span></h1><MiamiBeachLabsBrand /><p>Explore the geometry of cognitive functions.</p></div></header>
     <section class="layout">
       <aside class="surface"><h2>Foundations</h2>
-        <p class="brain-help">Choose where both extraverted functions point.</p>
+        <div class="foundations-copy">
+          <p>Cognition has four fundamental faculties:</p>
+          <strong>Judgment</strong>
+          <ul>
+            <li><strong style={{ color: color('T') }}>Thinking (T):</strong> reasoning and logic.</li>
+            <li><strong style={{ color: color('F') }}>Feeling (F):</strong> values and significance.</li>
+          </ul>
+          <strong>Perception</strong>
+          <ul>
+            <li><strong style={{ color: color('N') }}>Intuition (N):</strong> patterns and possibilities.</li>
+            <li><strong style={{ color: color('S') }}>Sensation (S):</strong> concrete experience.</li>
+          </ul>
+          <p>Each faculty has an inward (introverted) and outward (extraverted) orientation, giving us eight cognitive functions.</p>
+          <p>The brain metaphor places abstract cognition at the front, concrete at the back, analytic (parts) on the left, and holistic (wholes) on the right.</p>
+          <p>Each quadra combines perception and judgment axes, with introverted roots and extraverted branches.</p>
+          <p>Select a quadra to explore its orientation.</p>
+        </div>
         <div class="brain"><div class="brain-direction">FRONT · ABSTRACT</div>
           <div class="quadra-controls" role="group" aria-label="Direction of extraverted functions">
-          <button class="quadra-front" aria-pressed={quadra === 'Delta'} onClick={() => setQuadra('Delta')}><AxisGlyph values={[...axes(stackInQuadra('Delta', 'N').attitudes)]} id="quadra-delta" /><span>Delta · front</span></button>
-          <button class="quadra-left" aria-pressed={quadra === 'Gamma'} onClick={() => setQuadra('Gamma')}><AxisGlyph values={[...axes(stackInQuadra('Gamma', 'N').attitudes)]} id="quadra-gamma" /><span>Gamma<br />left</span></button>
-          <svg class="brain-diagram" viewBox="0 0 320 330" role="img" aria-label={`${quadra}: subject ${quadras[quadra].join(' and ')}`}>
+          <QuadraChoice name="Delta" position="quadra-front" selected={quadra === 'Delta'} onSelect={() => setQuadra('Delta')} />
+          <QuadraChoice name="Gamma" position="quadra-left" selected={quadra === 'Gamma'} onSelect={() => setQuadra('Gamma')} />
+          <svg class="brain-diagram" viewBox="0 0 320 330" role="img" aria-label={`Brain faculties in the ${quadra} quadra`}>
             <path class="head-outline" d="M160 8 C150 8 145 27 137 30 C105 39 77 57 66 84 C55 105 51 132 42 151 C37 164 30 176 34 183 C37 188 44 186 47 184 C44 220 55 251 79 278 C102 302 129 316 160 318 C191 316 218 302 241 278 C265 251 276 220 273 184 C276 186 283 188 286 183 C290 176 283 164 278 151 C269 132 265 105 254 84 C243 57 215 39 183 30 C175 27 170 8 160 8 Z" />
             {regions.map(({ name, color: fill }) => {
               const shape = brainShapes[name];
@@ -170,32 +154,31 @@ export const App = () => {
               </g>;
             })}
             {regions.map(({ name }) => <text class="brain-letter" x={brainShapes[name].x} y={brainShapes[name].y} text-anchor="middle" dominant-baseline="middle">{name}</text>)}
-            {quadra === 'Alpha' || quadra === 'Gamma' ? <line x1="160" y1="46" x2="160" y2="303" class="quadra-line" /> : <line x1="50" y1="173" x2="270" y2="173" class="quadra-line" />}
-            {quadra === 'Alpha' || quadra === 'Gamma' ? <g class="boundary-labels">
-              <text x="100" y="75" text-anchor="middle">{quadra === 'Alpha' ? 'SUBJECT' : 'OBJECT'}</text>
-              <text x="220" y="75" text-anchor="middle">{quadra === 'Alpha' ? 'OBJECT' : 'SUBJECT'}</text>
-            </g> : <g class="boundary-labels">
-              <text x="160" y="72" text-anchor="middle">{quadra === 'Beta' ? 'SUBJECT' : 'OBJECT'}</text>
-              <text x="160" y="280" text-anchor="middle">{quadra === 'Beta' ? 'OBJECT' : 'SUBJECT'}</text>
-            </g>}
           </svg>
-          <button class="quadra-right" aria-pressed={quadra === 'Alpha'} onClick={() => setQuadra('Alpha')}><AxisGlyph values={[...axes(stackInQuadra('Alpha', 'N').attitudes)]} id="quadra-alpha" /><span>Alpha<br />right</span></button>
-          <button class="quadra-back" aria-pressed={quadra === 'Beta'} onClick={() => setQuadra('Beta')}><AxisGlyph values={[...axes(stackInQuadra('Beta', 'N').attitudes)]} id="quadra-beta" /><span>Beta · back</span></button>
+          <QuadraChoice name="Alpha" position="quadra-right" selected={quadra === 'Alpha'} onSelect={() => setQuadra('Alpha')} />
+          <QuadraChoice name="Beta" position="quadra-back" selected={quadra === 'Beta'} onSelect={() => setQuadra('Beta')} />
           </div>
           <div class="brain-direction">BACK · CONCRETE</div><div class="brain-sides">LEFT · ANALYTIC <span>RIGHT · HOLISTIC</span></div></div>
-        <p class="brain-help">Light side: subject · introverted. Saturated side: object · extraverted.</p>
-        <p class="quadra-description"><strong>{quadra}</strong> · {quadraDescriptions[quadra]}</p>
+        <AxisSummary configuration={configuration} quadra={quadra} id="foundations" />
       </aside>
-    <section class="surface cross-view"><h2>Cognitive architecture</h2><p class="brain-help">Select a function in the primary cross to make it dominant.</p>
+    <section class="surface cross-view"><h2>Cognitive architecture</h2><p class="brain-help">A personality type is described by its dominant function and auxiliary faculty (e.g. Ne–T), which together determine the full cognitive stack.</p><p class="brain-help">The shadow represents the subconscious counterpart of the type, with all cognitive functions reversing their inward and outward orientations.</p><p class="brain-help">Select a function in the type cross to make it dominant.</p>
       <label class="block-toggle"><input type="checkbox" checked={comparing} onChange={event => setComparing(event.currentTarget.checked)} /> Compare another type</label>
       {comparing && <label class="block-toggle"><input type="checkbox" checked={showDescriptions} onChange={event => setShowDescriptions(event.currentTarget.checked)} /> Show descriptions</label>}
       <label class="block-toggle"><input type="checkbox" checked={showBlocks} onChange={event => setShowBlocks(event.currentTarget.checked)} /> Show Socionics blocks</label>
       <label class="block-toggle"><input type="checkbox" checked={showAnimals} onChange={event => setShowAnimals(event.currentTarget.checked)} /> Show animals</label>
-      {comparing && <label class="comparison-quadra">Comparison quadra
-        <select value={comparisonQuadra} onChange={event => setComparisonQuadra(event.currentTarget.value as Quadra)}>
-          {(Object.keys(quadras) as Quadra[]).map(name => <option value={name}>{name}</option>)}
-        </select>
-      </label>}
+      {comparing && <div class="comparison-quadra"><span>Comparison quadra</span>
+        <details class="quadra-menu">
+          <summary aria-label={`Comparison quadra: ${comparisonQuadra}`}><QuadraMark quadra={comparisonQuadra} id="comparison-selected" /></summary>
+          <div class="quadra-options" role="group" aria-label="Choose comparison quadra">
+            {(Object.keys(quadras) as Quadra[]).map(name => <button type="button" aria-label={name} aria-pressed={comparisonQuadra === name} onClick={event => {
+              setComparisonQuadra(name);
+              const menu = event.currentTarget.closest('details')!;
+              menu.open = false;
+              menu.querySelector('summary')?.focus();
+            }}><QuadraMark quadra={name} id={`comparison-option-${name}`} /></button>)}
+          </div>
+        </details>
+      </div>}
       {comparing && <p class="comparison-relationship"><strong>Socionics relationship: {relation.name}</strong>{relation.firstRole && <> · {typeNames(canonical)[0]}: {relation.firstRole} · {typeNames(comparison)[0]}: {relation.secondRole}</>}</p>}
       <div class={comparing ? 'crosses comparing' : 'crosses'}>
         <Cross id="reference" quadra={quadra} dominant={dominant} onDominant={setDominant} showBlocks={showBlocks} showAnimals={showAnimals} hideDescriptions={comparing && !showDescriptions} />
