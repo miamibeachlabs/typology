@@ -1,8 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" fill="#fff7e8"/>
-  <path d="M154 154 358 358M358 154 154 358" fill="none" stroke="#52646a" stroke-width="16" stroke-linecap="round"/>
-  <circle cx="154" cy="154" r="52" fill="#4285d4"/>
-  <circle cx="358" cy="154" r="52" fill="#a3ce39"/>
-  <circle cx="154" cy="358" r="52" fill="#c58a43"/>
-  <circle cx="358" cy="358" r="52" fill="#e45353"/>
+  <svg x="45" y="45" width="422" height="422" viewBox="65 50 230 220">
+    <defs>
+      <linearGradient id="perception" gradientUnits="userSpaceOnUse" x1="95" y1="240" x2="265" y2="80">
+        <stop stop-color="#c58a43"/><stop offset="1" stop-color="#a3ce39"/>
+      </linearGradient>
+      <linearGradient id="judgment" gradientUnits="userSpaceOnUse" x1="95" y1="80" x2="265" y2="240">
+        <stop stop-color="#4285d4"/><stop offset="1" stop-color="#e45353"/>
+      </linearGradient>
+    </defs>
+    <path d="M97.74 242.91 286.93 103.30 243.07 56.70 92.26 237.09Z" fill="url(#perception)"/>
+    <path d="M92.26 82.91 243.07 263.30 286.93 216.70 97.74 77.09Z" fill="url(#judgment)"/>
+  </svg>
 </svg>
