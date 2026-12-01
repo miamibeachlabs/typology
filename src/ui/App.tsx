@@ -4,6 +4,7 @@ import { interpret, typeNames } from '../domain/interpretation';
 import { axes } from '../domain/axes';
 import { relationship } from '../domain/relationships';
 import { Insights } from './Insights';
+import { MiamiBeachLabsBrand } from './MiamiBeachLabsBrand';
 
 const regions: { name: FunctionName; label: string; title: string; color: string }[] = [
   { name: 'T', label: 'Front left', title: 'Thinking', color: '#4285D4' },
@@ -15,18 +16,20 @@ const color = (name: FunctionName) => regions.find(region => region.name === nam
 const crossPosition = (name: FunctionName) => ({ x: name === 'T' || name === 'S' ? 95 : 265, y: name === 'T' || name === 'N' ? 80 : 240 });
 const radii = [50, 34, 21, 14];
 
-function AxisRibbon({ axis, radius, shadow, id }: {
+function AxisRibbon({ axis, radius, shadow, id, rootWidth = 1, branchWidth = 24, opacity }: {
   axis: ReturnType<typeof axes>[number];
   radius: (faculty: FunctionName) => number;
   shadow: boolean;
   id: string;
+  rootWidth?: number;
+  branchWidth?: number;
+  opacity?: number;
 }) {
   const root = crossPosition(axis.root), branch = crossPosition(axis.branch);
   const dx = branch.x - root.x, dy = branch.y - root.y;
   const length = Math.hypot(dx, dy), ux = dx / length, uy = dy / length;
   const start = { x: root.x + ux * radius(axis.root), y: root.y + uy * radius(axis.root) };
   const end = { x: branch.x - ux * radius(axis.branch), y: branch.y - uy * radius(axis.branch) };
-  const rootWidth = 1, branchWidth = 24;
   const point = (center: typeof start, width: number, side: number) => `${center.x - uy * width * side / 2},${center.y + ux * width * side / 2}`;
   const outline = [point(start, rootWidth, 1), point(end, branchWidth, 1), point(end, branchWidth, -1), point(start, rootWidth, -1)].join(' ');
   return <g>
@@ -38,8 +41,14 @@ function AxisRibbon({ axis, radius, shadow, id }: {
         <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="white" stroke-width={branchWidth} stroke-dasharray="7 6" />
       </mask>}
     </defs>
-    <polygon points={outline} fill={`url(#${id}-gradient)`} opacity={shadow ? '.48' : '.72'} mask={shadow ? `url(#${id}-dashes)` : undefined} />
+    <polygon points={outline} fill={`url(#${id}-gradient)`} opacity={opacity ?? (shadow ? .48 : .72)} mask={shadow ? `url(#${id}-dashes)` : undefined} />
   </g>;
+}
+
+function AxisGlyph({ values, id }: { values: ReturnType<typeof axes>[number][]; id: string }) {
+  return <svg class="axis-glyph" viewBox="65 50 230 220" aria-hidden="true">
+    {values.map(axis => <AxisRibbon axis={axis} radius={() => 0} shadow={false} id={`${id}-${axis.root}`} rootWidth={8} branchWidth={64} opacity={.95} />)}
+  </svg>;
 }
 const brainShapes: Record<FunctionName, { path: string; x: number; y: number }> = {
   T: { path: 'M157 48 C148 42 137 47 130 51 C112 51 100 61 96 68 C82 73 76 83 75 92 C64 99 61 111 63 119 C54 130 55 141 58 148 C49 157 50 165 50 170 L157 170 Z', x: 106, y: 125 },
@@ -122,7 +131,7 @@ function Cross({ id, quadra, dominant, onDominant, showBlocks, showAnimals, hide
         </svg>
         <div class="axis-summary" hidden={hideDescriptions}>
           <strong>Axes</strong>
-          {layerAxes.map(axis => <p><strong>{axis.operation} <span style={{ color: color(axis.root) }}>{axis.root}i</span>–<span style={{ color: color(axis.branch) }}>{axis.branch}e</span>:</strong> {axis.description.slice(axis.operation.length).trimStart()}</p>)}
+          {layerAxes.map(axis => <p><AxisGlyph values={[axis]} id={`${id}-${layer}-axis`} /> <strong>{axis.operation} <span style={{ color: color(axis.root) }}>{axis.root}i</span>–<span style={{ color: color(axis.branch) }}>{axis.branch}e</span>:</strong> {axis.description.slice(axis.operation.length).trimStart()}</p>)}
           <p><strong>Quadra: {layer === 'Shadow' ? shadowQuadra[quadra] : quadra}</strong></p>
         </div>
       </div>; })}
@@ -144,22 +153,23 @@ export const App = () => {
   const configuration = canonical.attitudes;
 
   return <main class={comparing ? 'workspace has-comparison' : 'workspace'}>
-    <header class="masthead"><div><p class="eyebrow">MIAMI BEACH LABS / EXPLORATION 01</p><h1>Typology<span>.</span></h1><p>Explore the geometry of cognitive functions.</p></div></header>
+    <header class="masthead"><div><h1>Typology<span>.</span></h1><MiamiBeachLabsBrand /><p>Explore the geometry of cognitive functions.</p></div></header>
     <section class="layout">
-      <aside class="surface"><p class="eyebrow">BRAIN REGIONS</p><h2>Choose a quadra</h2>
-        <p class="brain-help">Choose the object-oriented side of the brain.</p>
+      <aside class="surface"><h2>Foundations</h2>
+        <p class="brain-help">Choose where both extraverted functions point.</p>
         <div class="brain"><div class="brain-direction">FRONT · ABSTRACT</div>
-          <div class="quadra-controls" role="group" aria-label="Object-oriented side">
-          <button class="quadra-front" aria-pressed={quadra === 'Delta'} onClick={() => setQuadra('Delta')}>Delta · front</button>
-          <button class="quadra-left" aria-pressed={quadra === 'Gamma'} onClick={() => setQuadra('Gamma')}>Gamma<br />left</button>
+          <div class="quadra-controls" role="group" aria-label="Direction of extraverted functions">
+          <button class="quadra-front" aria-pressed={quadra === 'Delta'} onClick={() => setQuadra('Delta')}><AxisGlyph values={[...axes(stackInQuadra('Delta', 'N').attitudes)]} id="quadra-delta" /><span>Delta · front</span></button>
+          <button class="quadra-left" aria-pressed={quadra === 'Gamma'} onClick={() => setQuadra('Gamma')}><AxisGlyph values={[...axes(stackInQuadra('Gamma', 'N').attitudes)]} id="quadra-gamma" /><span>Gamma<br />left</span></button>
           <svg class="brain-diagram" viewBox="0 0 320 330" role="img" aria-label={`${quadra}: subject ${quadras[quadra].join(' and ')}`}>
             <path class="head-outline" d="M160 8 C150 8 145 27 137 30 C105 39 77 57 66 84 C55 105 51 132 42 151 C37 164 30 176 34 183 C37 188 44 186 47 184 C44 220 55 251 79 278 C102 302 129 316 160 318 C191 316 218 302 241 278 C265 251 276 220 273 184 C276 186 283 188 286 183 C290 176 283 164 278 151 C269 132 265 105 254 84 C243 57 215 39 183 30 C175 27 170 8 160 8 Z" />
             {regions.map(({ name, color: fill }) => {
               const shape = brainShapes[name];
               return <g class="brain-part">
-                <path d={shape.path} fill={fill} /><path d={shape.path} fill="#fffdf8" fill-opacity={configuration[name] === 'i' ? '.55' : '0'} /><text x={shape.x} y={shape.y} text-anchor="middle" dominant-baseline="middle">{name}</text>
+                <path d={shape.path} fill={fill} /><path d={shape.path} fill="#fffdf8" fill-opacity={configuration[name] === 'i' ? '.55' : '0'} />
               </g>;
             })}
+            {regions.map(({ name }) => <text class="brain-letter" x={brainShapes[name].x} y={brainShapes[name].y} text-anchor="middle" dominant-baseline="middle">{name}</text>)}
             {quadra === 'Alpha' || quadra === 'Gamma' ? <line x1="160" y1="46" x2="160" y2="303" class="quadra-line" /> : <line x1="50" y1="173" x2="270" y2="173" class="quadra-line" />}
             {quadra === 'Alpha' || quadra === 'Gamma' ? <g class="boundary-labels">
               <text x="100" y="75" text-anchor="middle">{quadra === 'Alpha' ? 'SUBJECT' : 'OBJECT'}</text>
@@ -169,14 +179,14 @@ export const App = () => {
               <text x="160" y="280" text-anchor="middle">{quadra === 'Beta' ? 'OBJECT' : 'SUBJECT'}</text>
             </g>}
           </svg>
-          <button class="quadra-right" aria-pressed={quadra === 'Alpha'} onClick={() => setQuadra('Alpha')}>Alpha<br />right</button>
-          <button class="quadra-back" aria-pressed={quadra === 'Beta'} onClick={() => setQuadra('Beta')}>Beta · back</button>
+          <button class="quadra-right" aria-pressed={quadra === 'Alpha'} onClick={() => setQuadra('Alpha')}><AxisGlyph values={[...axes(stackInQuadra('Alpha', 'N').attitudes)]} id="quadra-alpha" /><span>Alpha<br />right</span></button>
+          <button class="quadra-back" aria-pressed={quadra === 'Beta'} onClick={() => setQuadra('Beta')}><AxisGlyph values={[...axes(stackInQuadra('Beta', 'N').attitudes)]} id="quadra-beta" /><span>Beta · back</span></button>
           </div>
           <div class="brain-direction">BACK · CONCRETE</div><div class="brain-sides">LEFT · ANALYTIC <span>RIGHT · HOLISTIC</span></div></div>
         <p class="brain-help">Light side: subject · introverted. Saturated side: object · extraverted.</p>
         <p class="quadra-description"><strong>{quadra}</strong> · {quadraDescriptions[quadra]}</p>
       </aside>
-    <section class="surface cross-view"><p class="eyebrow">FUNCTION AXES</p><h2>Crossed view</h2><p class="brain-help">Select a function in the primary cross to make it dominant.</p>
+    <section class="surface cross-view"><h2>Cognitive architecture</h2><p class="brain-help">Select a function in the primary cross to make it dominant.</p>
       <label class="block-toggle"><input type="checkbox" checked={comparing} onChange={event => setComparing(event.currentTarget.checked)} /> Compare another type</label>
       {comparing && <label class="block-toggle"><input type="checkbox" checked={showDescriptions} onChange={event => setShowDescriptions(event.currentTarget.checked)} /> Show descriptions</label>}
       <label class="block-toggle"><input type="checkbox" checked={showBlocks} onChange={event => setShowBlocks(event.currentTarget.checked)} /> Show Socionics blocks</label>
@@ -194,6 +204,6 @@ export const App = () => {
       <p class="cross-key"><span><i class="subject-swatch" /> Hollow · introverted</span><span><i class="object-swatch" /> Filled · extraverted</span><span>Axis taper · introverted root to extraverted branch</span></p>
     </section>
     </section>
-    <Insights stack={canonical} />
+    <Insights selection={{ stack: canonical, quadra }} comparison={comparing ? { stack: comparison, quadra: comparisonQuadra } : undefined} />
   </main>;
 };
